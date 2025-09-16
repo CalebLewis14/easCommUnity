@@ -1,24 +1,17 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+// app/_layout.tsx (no guards)
 import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'Home' }} />
+      <Stack.Screen name="report" options={{ headerShown: true, title: 'Report Issue' }} />
+      <Stack.Screen name="sos" options={{ headerShown: true, title: 'SOS' }} />
+      <Stack.Screen name="my-issues" options={{ headerShown: true, title: 'My Issues' }} />
+      <Stack.Screen name="notification" options={{ headerShown: true, title: 'Notifications' }} />
+      <Stack.Screen name="issues/[id]" options={{ headerShown: true, title: 'Issue Detail' }} />
+      <Stack.Screen name="public-board" options={{ headerShown: true, title: 'Public issues' }} />
+      {/* Do not declare login/register here while disabled */}
+    </Stack>
   );
 }
