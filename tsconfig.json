@@ -10,19 +10,17 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "baseUrl": ".",
-    "paths": {
-      "@/*": [
-        "app-example/*",
-        "app/*"
-      ]
-    }
+    "paths": { "@/*": ["app/*"] },
+    "typeRoots": ["./types", "./node_modules/@types"],
+    "types": [] // explicitly clear inherited types to drop 'jest-require'
   },
   "include": [
     "./src",
     "./app",
     "./app-example",
     ".expo/types/**/*.ts",
-    "expo-env.d.ts"
+    "expo-env.d.ts",
+    "types/**/*.d.ts"
   ],
   "exclude": [
     "**/__mocks__/*",

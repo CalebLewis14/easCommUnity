@@ -1,5 +1,5 @@
-// app/index.tsx (HomeScreen)
-import React, { useState, useEffect, useCallback, memo } from 'react';
+import "./i18n/i18n"; // Ensure i18n is initialized
+import React, { useState, useEffect, useCallback, memo } from "react";
 import {
   View,
   Text,
@@ -9,22 +9,39 @@ import {
   RefreshControl,
   Alert,
   Pressable,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
-import { MotiView, MotiText } from 'moti';
-import { LinearGradient } from 'expo-linear-gradient';
+  Button,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
+import { MotiView, MotiText } from "moti";
+import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-} from 'react-native-reanimated';
+} from "react-native-reanimated";
+import { useTranslation } from "react-i18next";
+import i18n, { persistLanguage } from "./i18n/i18n";
 
-const { width } = Dimensions.get('window');
+const { width } = Dimensions.get("window");
 
-// --- TYPES ---
+const COLORS = {
+  primary: "#2563EB",
+  primaryLight: "#60A5FA",
+  secondary: "#22C55E",
+  secondaryLight: "#A7F3D0",
+  accent: "#F59E0B",
+  accentLight: "#FCD34D",
+  bg: "#FFFFFF",
+  section: "#F3F4F6",
+  text: "#111827",
+  textMuted: "#6B7280",
+  slate: "#374151",
+  border: "#E5E7EB",
+};
+
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
 type Stat = {
@@ -43,23 +60,25 @@ type QuickAction = {
   gradient: string[];
 };
 
-// --- HIGH-PERFORMANCE ANIMATED COMPONENTS ---
-
-const AnimatedPressable = ({ children, style, onPress }: { children: React.ReactNode; style?: any; onPress?: () => void }) => {
+const AnimatedPressable = ({
+  children,
+  style,
+  onPress,
+}: {
+  children: React.ReactNode;
+  style?: any;
+  onPress?: () => void;
+}) => {
   const scale = useSharedValue(1);
-
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
-
   const handlePressIn = () => {
-    scale.value = withSpring(0.97, { damping: 15, stiffness: 400 });
+    scale.value = withSpring(0.97, { damping: 16, stiffness: 420 });
   };
-
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 400 });
+    scale.value = withSpring(1, { damping: 16, stiffness: 420 });
   };
-
   return (
     <Pressable onPressIn={handlePressIn} onPressOut={handlePressOut} onPress={onPress}>
       <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
@@ -71,70 +90,89 @@ const AnimatedStatCard = memo(({ stat, index }: { stat: Stat; index: number }) =
   <MotiView
     from={{ opacity: 0, translateY: 50 }}
     animate={{ opacity: 1, translateY: 0 }}
-    transition={{ type: 'timing', duration: 500, delay: index * 100 }}
+    transition={{ type: "timing", duration: 500, delay: index * 100 }}
     style={styles.statCard}
   >
-    <LinearGradient colors={stat.gradient} style={styles.gradientBackground}>
-      <Ionicons name={stat.icon} size={32} color="#5D4037" />
+    <LinearGradient
+      colors={stat.gradient}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.gradientBackground}
+    >
+      <Ionicons name={stat.icon} size={28} color="#0B1220" />
       <MotiText style={styles.statCount}>{stat.count}</MotiText>
       <Text style={styles.statLabel}>{stat.label}</Text>
     </LinearGradient>
   </MotiView>
 ));
 
-const AnimatedQuickAction = memo(({ action, index, onPress }: { action: QuickAction; index: number; onPress: () => void }) => (
-  <MotiView
-    from={{ opacity: 0, scale: 0.8 }}
-    animate={{ opacity: 1, scale: 1 }}
-    transition={{ type: 'timing', duration: 400, delay: 100 + index * 100 }}
-  >
-    <AnimatedPressable onPress={onPress}>
-      <View style={styles.actionCard}>
-        <LinearGradient colors={action.gradient} style={styles.gradientBackground}>
-          <Ionicons name={action.icon} size={32} color="#5D4037" />
-          <Text style={styles.actionLabel}>{action.label}</Text>
-        </LinearGradient>
-      </View>
-    </AnimatedPressable>
-  </MotiView>
-));
+const AnimatedQuickAction = memo(
+  ({ action, index, onPress }: { action: QuickAction; index: number; onPress: () => void }) => (
+    <MotiView
+      from={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "timing", duration: 400, delay: 100 + index * 100 }}
+    >
+      <AnimatedPressable onPress={onPress}>
+        <View style={styles.actionCard}>
+          <LinearGradient
+            colors={action.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.gradientBackground}
+          >
+            <Ionicons name={action.icon} size={28} color="#0B1220" />
+            <Text style={styles.actionLabel}>{action.label}</Text>
+          </LinearGradient>
+        </View>
+      </AnimatedPressable>
+    </MotiView>
+  )
+);
 
-// --- MAIN SCREEN ---
+const LANGUAGES = ["en", "hi", "fr"];
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
+
   const [refreshing, setRefreshing] = useState(false);
-  const [userLocation, setUserLocation] = useState<string>('Fetching location...');
-  const [greeting, setGreeting] = useState('Good Morning');
+  const [userLocation, setUserLocation] = useState<string>(t("permissionRequired"));
+  const [greeting, setGreeting] = useState(t("goodMorning"));
+  const [currentLanguage, setCurrentLanguage] = useState(i18n.language);
 
   const setDynamicGreeting = useCallback(() => {
     const hour = new Date().getHours();
-    if (hour < 12) setGreeting('Good Morning');
-    else if (hour < 18) setGreeting('Good Afternoon');
-    else setGreeting('Good Evening');
-  }, []);
+    let greetingKey = "goodMorning";
+    if (hour < 12) greetingKey = "goodMorning";
+    else if (hour < 18) greetingKey = "goodAfternoon";
+    else greetingKey = "goodEvening";
+    setGreeting(t(greetingKey));
+  }, [t]);
 
   const getCurrentLocation = useCallback(async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Enable location access to show your local area.');
-        setUserLocation('Permission required');
+      if (status !== "granted") {
+        Alert.alert(t("permissionDenied"), t("locationRequired"));
+        setUserLocation(t("permissionRequired"));
         return;
       }
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
       const addresses = await Location.reverseGeocodeAsync(coords);
       const address = addresses?.[0];
-      const area = address?.district || address?.city || address?.subregion || 'Unknown Area';
+      const area = address?.district || address?.city || address?.subregion || "Unknown Area";
       setUserLocation(area);
     } catch {
-      setUserLocation('Could not fetch location');
+      setUserLocation(t("unableToFetchLocation"));
     }
-  }, []);
+  }, [t]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([getCurrentLocation(), setDynamicGreeting(), new Promise(res => setTimeout(res, 1200))]);
+    await Promise.all([getCurrentLocation(), setDynamicGreeting(), new Promise((res) => setTimeout(res, 1000))]);
     setRefreshing(false);
   }, [getCurrentLocation, setDynamicGreeting]);
 
@@ -143,60 +181,71 @@ export default function HomeScreen() {
     setDynamicGreeting();
   }, [getCurrentLocation, setDynamicGreeting]);
 
-  // --- SLIGHTLY DARKER BUTTONS FOR BETTER CONTRAST ---
+  // Language switch function
+  const toggleLanguage = async () => {
+    const currentIndex = LANGUAGES.indexOf(currentLanguage);
+    const nextIndex = (currentIndex + 1) % LANGUAGES.length;
+    const nextLang = LANGUAGES[nextIndex];
+
+    await i18n.changeLanguage(nextLang);
+    setCurrentLanguage(nextLang);
+    persistLanguage(nextLang);
+    setDynamicGreeting();
+  };
+
   const stats: Stat[] = [
-    { id: 1, label: 'Pending', count: 12, gradient: ['#E6D785', '#D4C76A'], icon: 'time-outline' }, // Slightly darker cream/gold
-    { id: 2, label: 'Resolved', count: 8, gradient: ['#D4B896', '#C2A373'], icon: 'checkmark-done-outline' }, // Slightly darker beige/tan
-    { id: 3, label: 'Urgent', count: 3, gradient: ['#FFCF9E', '#FFB88C'], icon: 'alert-circle-outline' }, // Slightly darker peach (still alerting)
+    { id: 1, label: t("pending"), count: 12, gradient: ["#93C5FD", "#2563EB"], icon: "time-outline" },
+    { id: 2, label: t("resolved"), count: 8, gradient: ["#A7F3D0", "#22C55E"], icon: "checkmark-done-outline" },
+    { id: 3, label: t("urgent"), count: 3, gradient: ["#ffb9b9ff", "#ff0000ff"], icon: "alert-circle-outline" },
   ];
 
   const actions: QuickAction[] = [
-    { id: 1, label: 'Report Issue', icon: 'document-text-outline', screen: 'report', gradient: ['#DDD785', '#C8C273'] }, // Slightly darker khaki/olive
-    { id: 2, label: 'SOS', icon: 'flash-outline', screen: 'sos', gradient: ['#FFB3B3', '#FF9999'] }, // Slightly darker coral/pink (more alerting)
-    { id: 3, label: 'My Issues', icon: 'list-outline', screen: 'my-issues', gradient: ['#D8BFD8', '#C8A8C8'] }, // Slightly darker lavender/plum
+    { id: 1, label: t("reportIssue"), icon: "document-text-outline", screen: "report", gradient: ["#93C5FD", "#2563EB"] },
+    { id: 2, label: t("sos"), icon: "flash-outline", screen: "sos", gradient: ["#ffb9b9ff", "#ff0000ff"] },
+    { id: 3, label: t("myIssues"), icon: "list-outline", screen: "my-issues", gradient: ["#A7F3D0", "#22C55E"] },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Softer gradient background with more cream tones */}
-      <LinearGradient 
-        colors={['#F6F6C9', '#F0E68C', '#DAD1C2', '#E6E6FA', '#D8BFD8']} 
-        style={StyleSheet.absoluteFillObject}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-      />
-      
+      <LinearGradient colors={["#e9ffeaff", "#dde8ffff"]} style={StyleSheet.absoluteFillObject} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} />
+
       <ScrollView
         contentContainerStyle={styles.scrollView}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B4513" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       >
         <MotiView
-          from={{ opacity: 0, translateY: -30 }}
+          from={{ opacity: 0, translateY: -24 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 400 }}
+          transition={{ type: "timing", duration: 400 }}
           style={styles.header}
         >
           <View>
-            <Text style={styles.greeting}>{greeting}, Caleb 👋</Text>
-            <Text style={styles.subText}>Your civic companion</Text>
+            <Text style={styles.greeting}>{t("greetingUser", { greeting })}</Text>
+            <Text style={styles.subText}>{t("yourCivicCompanion")}</Text>
           </View>
-          <AnimatedPressable onPress={() => router.push('/notification')}>
-             <Ionicons name="notifications-outline" size={28} color="#8B4513" />
-          </AnimatedPressable>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <AnimatedPressable onPress={() => router.push("/notification")}>
+              <View style={styles.iconPill}>
+                <Ionicons name="notifications-outline" size={22} color={COLORS.primary} />
+              </View>
+            </AnimatedPressable>
+
+            <Button title={`Lang: ${currentLanguage.toUpperCase()}`} onPress={toggleLanguage} />
+          </View>
         </MotiView>
 
         <MotiView
-          from={{ opacity: 0, scale: 0.9 }}
+          from={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: 'timing', duration: 500, delay: 100 }}
+          transition={{ type: "timing", duration: 450, delay: 80 }}
           style={styles.locationCard}
         >
-          <Ionicons name="location" size={22} color="#CD853F" />
+          <Ionicons name="location" size={20} color={COLORS.secondary} />
           <Text style={styles.locationText}>{userLocation}</Text>
         </MotiView>
 
-        <MotiText style={styles.sectionTitle} from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 200 }}>
-          Issue Overview
+        <MotiText style={styles.sectionTitle} from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 160 }}>
+          {t("issueOverview")}
         </MotiText>
         <View style={styles.grid}>
           {stats.map((stat, index) => (
@@ -204,32 +253,28 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        <MotiText style={styles.sectionTitle} from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 350 }}>
-          Quick Actions
+        <MotiText style={styles.sectionTitle} from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 260 }}>
+          {t("quickActions")}
         </MotiText>
         <View style={styles.grid}>
           {actions.map((action, index) => (
-            <AnimatedQuickAction
-              key={action.id}
-              action={action}
-              index={index}
-              onPress={() => router.push(`/${action.screen}` as any)}
-            />
+            <AnimatedQuickAction key={action.id} action={action} index={index} onPress={() => router.push(`/${action.screen}` as any)} />
           ))}
         </View>
 
         <MotiView
-          from={{ opacity: 0, translateY: 50 }}
+          from={{ opacity: 0, translateY: 40 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 500, delay: 500 }}
+          transition={{ type: "timing", duration: 500, delay: 300 }}
         >
-          <AnimatedPressable onPress={() => router.push('/public-board')}>
+          <AnimatedPressable onPress={() => router.push("/public-board")}>
             <View style={styles.publicBoardCard}>
-              <Ionicons name="people-outline" size={32} color="#8B4513" />
-              <View style={{ marginLeft: 16 }}>
-                <Text style={styles.publicBoardTitle}>Public Issues Board</Text>
-                <Text style={styles.publicBoardDesc}>View trending issues in your area</Text>
+              <Ionicons name="people-outline" size={28} color={COLORS.primary} />
+              <View style={{ marginLeft: 14 }}>
+                <Text style={styles.publicBoardTitle}>{t("publicBoard")}</Text>
+                <Text style={styles.publicBoardDesc}>{t("viewTrendingIssues")}</Text>
               </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.text} />
             </View>
           </AnimatedPressable>
         </MotiView>
@@ -238,156 +283,139 @@ export default function HomeScreen() {
   );
 }
 
-// --- CREAMY LIGHT THEME STYLES WITH ENHANCED CONTRAST ---
-
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1,
-  },
-  scrollView: { 
-    padding: 20, 
-    paddingBottom: 40 
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  scrollView: { padding: 20, paddingBottom: 40 },
+
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  greeting: { 
-    fontSize: 26, 
-    fontWeight: '700', 
-    color: '#654321', // Warm brown for excellent readability
-    textShadowColor: 'rgba(255, 255, 255, 0.5)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  subText: { 
-    fontSize: 16, 
-    color: '#8B4513', // Saddle brown for secondary text
-    marginTop: 2,
-    textShadowColor: 'rgba(255, 255, 255, 0.3)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 1,
-  },
-  locationCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)', // More opaque white
-    padding: 16,
-    borderRadius: 20,
-    marginBottom: 28,
-    shadowColor: 'rgba(139, 69, 19, 0.3)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
-  },
-  locationText: { 
-    marginLeft: 12, 
-    fontSize: 16, 
-    fontWeight: '500', 
-    color: '#654321' 
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#654321',
-    marginBottom: 16,
-    marginTop: 10,
-    textShadowColor: 'rgba(255, 255, 255, 0.5)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  grid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 20,
   },
+  greeting: {
+    fontSize: 26,
+    fontWeight: "800",
+    color: COLORS.text,
+  },
+  subText: {
+    fontSize: 14,
+    color: COLORS.textMuted,
+    marginTop: 4,
+  },
+  iconPill: {
+    backgroundColor: "#2563EB14",
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#2563EB33",
+    marginRight: 10,
+  },
+
+  locationCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  locationText: {
+    marginLeft: 10,
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLORS.text,
+  },
+
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: COLORS.text,
+    marginBottom: 14,
+    marginTop: 10,
+  },
+
+  grid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 18,
+  },
+
   statCard: {
     width: (width - 60) / 3,
-    borderRadius: 20,
-    shadowColor: 'rgba(139, 69, 19, 0.4)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
+    shadowColor: "#0B1220",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 5,
   },
   actionCard: {
     width: (width - 60) / 3,
-    borderRadius: 20,
-    overflow: 'hidden',
-    shadowColor: 'rgba(139, 69, 19, 0.4)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
+    shadowColor: "#0B1220",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.10,
+    shadowRadius: 12,
+    elevation: 5,
   },
+
   gradientBackground: {
     padding: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     height: 120,
-    borderRadius: 18,
-    overflow: 'hidden',
+    borderRadius: 16,
   },
-  statCount: { 
-    fontSize: 28, 
-    fontWeight: 'bold', 
-    color: '#5D4037', // Slightly darker brown for better contrast on darker buttons
+  statCount: {
+    fontSize: 28,
+    fontWeight: "900",
+    color: "#0B1220",
     marginTop: 8,
-    textShadowColor: 'rgba(255, 255, 255, 0.6)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
   },
-  statLabel: { 
-    fontSize: 14, 
-    color: '#6D4C41', // Medium brown for labels on darker buttons
-    fontWeight: '600',
-    marginTop: 2,
-    textShadowColor: 'rgba(255, 255, 255, 0.4)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 1,
+  statLabel: {
+    fontSize: 13,
+    color: "#0B1220",
+    opacity: 0.75,
+    fontWeight: "700",
+    marginTop: 4,
   },
-  actionLabel: { 
-    fontSize: 14, 
-    fontWeight: '600', 
-    color: '#5D4037', // Darker brown for better readability on darker buttons
-    marginTop: 8, 
-    textAlign: 'center',
-    textShadowColor: 'rgba(255, 255, 255, 0.4)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 1,
+  actionLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#0B1220",
+    marginTop: 8,
+    textAlign: "center",
   },
+
   publicBoardCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)', // More opaque white
-    borderRadius: 20,
-    padding: 20,
-    marginTop: 20,
-    shadowColor: 'rgba(139, 69, 19, 0.3)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
-  publicBoardTitle: { 
-    fontSize: 18, 
-    fontWeight: '600', 
-    color: '#654321' 
-  },
-  publicBoardDesc: { 
-    fontSize: 14, 
-    color: '#8B4513', 
-    marginTop: 2 
-  },
+  publicBoardTitle: { fontSize: 16, fontWeight: "800", color: COLORS.text },
+  publicBoardDesc: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
 });

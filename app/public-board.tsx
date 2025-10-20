@@ -4,10 +4,23 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ref, onValue } from "firebase/database";
-import { db } from "./lib/firebase";   
+import { ref, onValue } from 'firebase/database';
+import { db } from './lib/firebase';
+import { useTranslation } from "react-i18next";
 
-// --- Types ---
+const COLORS = {
+  primary: '#2563EB',
+  primaryLight: '#60A5FA',
+  secondary: '#22C55E',
+  secondaryLight: '#A7F3D0',
+  accent: '#F59E0B',
+  accentLight: '#FCD34D',
+  bg: '#FFFFFF',
+  text: '#111827',
+  textMuted: '#6B7280',
+  border: '#E5E7EB',
+};
+
 type Issue = {
   id: string;
   title: string;
@@ -18,13 +31,13 @@ type Issue = {
 };
 
 export default function PublicBoard() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [filter, setFilter] = useState<'All' | Issue['category']>('All');
   const [issues, setIssues] = useState<Issue[]>([]);
 
-  // --- Realtime subscription ---
   useEffect(() => {
-    const issuesRef = ref(db, "issues");
+    const issuesRef = ref(db, 'issues');
     const unsubscribe = onValue(issuesRef, (snapshot) => {
       if (snapshot.exists()) {
         const val = snapshot.val();
@@ -37,7 +50,6 @@ export default function PublicBoard() {
         setIssues([]);
       }
     });
-
     return () => unsubscribe();
   }, []);
 
@@ -50,25 +62,27 @@ export default function PublicBoard() {
     <TouchableOpacity style={styles.card} onPress={() => router.push(`/issues/${item.id}`)}>
       <View style={styles.cardHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name="alert-circle-outline" size={20} color="#7B6F52" />
+          <Ionicons name="alert-circle-outline" size={20} color={COLORS.primary} />
           <Text style={styles.cardTitle}>{item.title}</Text>
         </View>
-        <View style={[styles.badge, { backgroundColor: badgeColor(item.status) }]}>
-          <Text style={styles.badgeText}>{item.status}</Text>
+        <View style={[styles.badge, { backgroundColor: badgeColor(item.status).bg }]}>
+          <Text style={[styles.badgeText, { color: badgeColor(item.status).fg }]}>
+            {t(item.status)} {/* status translation key */}
+          </Text>
         </View>
       </View>
 
       <View style={styles.metaRow}>
         <View style={styles.metaItem}>
-          <Ionicons name="pricetag-outline" size={18} color="#7B6F52" />
-          <Text style={styles.metaText}>{item.category}</Text>
+          <Ionicons name="pricetag-outline" size={18} color={COLORS.accent} />
+          <Text style={styles.metaText}>{t(item.category)}</Text>
         </View>
         <View style={styles.metaItem}>
-          <Ionicons name="location-outline" size={18} color="#7B6F52" />
+          <Ionicons name="location-outline" size={18} color={COLORS.secondary} />
           <Text style={styles.metaText}>{item.location}</Text>
         </View>
         <View style={styles.metaItem}>
-          <Ionicons name="thumbs-up-outline" size={18} color="#7B6F52" />
+          <Ionicons name="thumbs-up-outline" size={18} color={COLORS.primary} />
           <Text style={styles.metaText}>{item.votes}</Text>
         </View>
       </View>
@@ -77,28 +91,25 @@ export default function PublicBoard() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <LinearGradient
-        colors={['#F6F6C9', '#F0E68C', '#DAD1C2', '#E6E6FA', '#D8BFD8']}
-        style={StyleSheet.absoluteFillObject}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-      />
+      <LinearGradient colors={['#e9ffeaff', '#dde8ffff']} style={StyleSheet.absoluteFillObject} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} />
 
-      <Text style={styles.header}>Public Issues</Text>
+      <Text style={styles.header}>{t('publicIssues')}</Text>
 
-      {/* Filters */}
       <View style={styles.filters}>
         {(['All', 'Road', 'Water', 'Power', 'Safety', 'Other'] as const).map((f) => {
           const active = filter === f;
           return (
-            <TouchableOpacity key={f} style={[styles.filterPill, active && styles.filterPillActive]} onPress={() => setFilter(f)}>
-              <Text style={[styles.filterText, active && styles.filterTextActive]}>{f}</Text>
+            <TouchableOpacity
+              key={f}
+              style={[styles.filterPill, active && styles.filterPillActive]}
+              onPress={() => setFilter(f)}
+            >
+              <Text style={[styles.filterText, active && styles.filterTextActive]}>{t(f)}</Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      {/* List */}
       <FlatList
         data={data}
         keyExtractor={(i) => i.id}
@@ -107,84 +118,70 @@ export default function PublicBoard() {
         contentContainerStyle={{ paddingVertical: 10 }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="search-outline" size={26} color="#7B6F52" />
-            <Text style={styles.emptyText}>No issues found</Text>
+            <Ionicons name="search-outline" size={26} color={COLORS.textMuted} />
+            <Text style={styles.emptyText}>{t('noIssuesFound')}</Text>
           </View>
         }
+        showsVerticalScrollIndicator={false}
       />
     </SafeAreaView>
   );
 }
 
-// --- Badge colors ---
 function badgeColor(status: Issue['status']) {
   switch (status) {
     case 'Open':
-      return '#FFD6A6';
+      return { bg: '#FCD34D', fg: '#0B1220' };
     case 'In Progress':
-      return '#C7D2FF';
+      return { bg: '#93C5FD', fg: '#0B1220' };
     case 'Resolved':
-      return '#C7EBD7';
+      return { bg: '#A7F3D0', fg: '#0B1220' };
     default:
-      return '#E6E9FF';
+      return { bg: '#E5E7EB', fg: '#111827' };
   }
 }
 
-// --- Styles ---
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-
-  header: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#654321',
-    marginBottom: 12,
-    textShadowColor: 'rgba(255,255,255,0.45)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-
+  container: { flex: 1, padding: 20, backgroundColor: COLORS.bg },
+  header: { fontSize: 20, fontWeight: '800', color: COLORS.text, marginBottom: 12 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
   filterPill: {
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.6)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
     marginRight: 8,
     marginBottom: 8,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    shadowColor: 'rgba(139,69,19,0.15)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    backgroundColor: COLORS.bg,
+    shadowColor: '#0B1220',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
     elevation: 2,
   },
-  filterPillActive: { backgroundColor: '#E6E9FF', borderColor: '#DADEFF' },
-  filterText: { color: '#7C7466', fontSize: 13, fontWeight: '700' },
-  filterTextActive: { color: '#6A74C9' },
-
+  filterPillActive: { backgroundColor: '#DBEAFE', borderColor: COLORS.primaryLight },
+  filterText: { color: COLORS.textMuted, fontSize: 13, fontWeight: '700' },
+  filterTextActive: { color: COLORS.primary },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: 18,
+    backgroundColor: COLORS.bg,
+    borderRadius: 16,
     padding: 14,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.6)',
-    shadowColor: 'rgba(139,69,19,0.25)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
     elevation: 4,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTitle: { marginLeft: 8, fontSize: 16, fontWeight: '800', color: '#3B3224' },
+  cardTitle: { marginLeft: 8, fontSize: 16, fontWeight: '800', color: COLORS.text },
   badge: { borderRadius: 10, paddingVertical: 4, paddingHorizontal: 8 },
-  badgeText: { color: '#5D4037', fontSize: 12, fontWeight: '800', textTransform: 'capitalize' },
-
+  badgeText: { fontSize: 12, fontWeight: '800', textTransform: 'capitalize' },
   metaRow: { flexDirection: 'row', marginTop: 10, justifyContent: 'space-between' },
   metaItem: { flexDirection: 'row', alignItems: 'center' },
-  metaText: { marginLeft: 6, color: '#6B5E4E', fontSize: 13, fontWeight: '600' },
-
+  metaText: { marginLeft: 6, color: COLORS.textMuted, fontSize: 13, fontWeight: '600' },
   empty: { alignItems: 'center', marginTop: 40 },
-  emptyText: { color: '#7C7466', marginTop: 6, fontWeight: '600' },
+  emptyText: { color: COLORS.textMuted, marginTop: 6, fontWeight: '600' },
 });
